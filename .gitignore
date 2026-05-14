@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+*.egg-info/
+
+# Local tooling
+.claude/
+
+# OS
+Thumbs.db
+.DS_Store

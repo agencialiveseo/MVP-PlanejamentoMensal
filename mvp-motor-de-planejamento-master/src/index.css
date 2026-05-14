@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  background-color: #f8fafc;
+}
+
+@media print {
+  .no-print { display: none !important; }
+  .print-full { width: 100% !important; }
+}
