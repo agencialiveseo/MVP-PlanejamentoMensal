@@ -153,16 +153,22 @@ function interleaveByClient(items: DemandItem[]): DemandItem[] {
  *
  * Round order:
  *  Round 1 — Alta in window (days 0–9)
- *  Round 2 — Free/Livre items fill remaining space
- *  Round 3 — Alta fallback (altaOverflow → days 10+, displacing items if needed)
- *  [Round 4] — not needed since free items come before round 3 for simplicity
+ *  Round 2 — Free/Livre items fill remaining space (respects pilotFreeStart when restrictFreeToLowWindow)
+ *  Round 3 — Alta fallback: altaOverflow → days 10+; may displace Free/Livre on those days to fit Alta
+ *  Round 4 — Reallocate displaced Free/Livre units from Round 3 across workdays; when restrictFreeToLowWindow
+ *            is on (and the rule applies), skips days d < pilotFreeStart[pIdx] per pilot like Round 2
  */
 export interface DistributeOptions {
   /** Quando true, agrupa todos os itens do mesmo cliente juntos em vez de intercalar */
   groupByClient?: boolean;
   /** Quando true, agrupa por cliente E tipo de produção (ex: todos os blogs da Embeleze juntos, depois todos os cats) */
   groupByClientAndType?: boolean;
-  /** Quando true, demandas Livres só começam após o último dia em que cada pilot recebeu itens Alta */
+  /**
+   * Quando true, demandas Livres só são alocadas a partir do último dia em que cada pilot recebeu itens Alta
+   * (pilotFreeStart). A mesma regra vale no Round 2 (preenchimento inicial de Livre) e no Round 4
+   * (realocação automática de Livre deslocado no Round 3). Com a opção desligada, ou quando todas as
+   * demandas são Alta, pilotFreeStart permanece 0 e o comportamento é inalterado.
+   */
   restrictFreeToLowWindow?: boolean;
   /** Quando true, planejamentos têm distribuição separada das produções */
   prioritizePlanning?: boolean;
@@ -625,7 +631,7 @@ export function distribute(
     }
   }
 
-  // ── Round 4: try to reallocate displaced free items automatically ─────────
+  // ── Round 4: realocar Livre deslocado no Round 3; se restrictFreeToLowWindow, respeita pilotFreeStart ──
   if (displacedPool.length > 0) {
     const displacedDemandPool: DemandItem[] = displacedPool.map((item, idx) => ({
       id: item.demandId || `displaced-${idx}`,
@@ -640,6 +646,7 @@ export function distribute(
 
     for (let d = 0; d < numWorkdays; d++) {
       for (let pIdx = 0; pIdx < numPilots; pIdx++) {
+        if (d < pilotFreeStart[pIdx]) continue;
         fillPilotDay(pIdx, d, displacedDemandPool);
       }
     }
